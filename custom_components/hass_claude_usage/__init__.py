@@ -295,26 +295,32 @@ def _parse_usage(raw: dict[str, Any]) -> dict[str, Any]:
         divisor = 10 ** extra.get("decimal_places", 2)
         used = extra.get("used_credits")
         limit = extra.get("monthly_limit")
+        used_value = used / divisor if used is not None else None
+        limit_value = limit / divisor if limit is not None else None
         data["extra_usage_enabled"] = True
-        data["extra_usage_percent"] = extra.get("utilization")
-        data["extra_usage_credits"] = used / divisor if used is not None else None
-        data["extra_usage_limit"] = limit / divisor if limit is not None else None
+        data["extra_usage_percent"] = _percent_or_derive(
+            extra.get("utilization"), used_value, limit_value
+        )
+        data["extra_usage_credits"] = used_value
+        data["extra_usage_limit"] = limit_value
     elif spend and spend.get("enabled"):
         # In the "spend" schema both "used" and "limit" are money objects of the
         # form {"amount_minor": int, "currency": str, "exponent": int}; "limit"
         # may be null when no cap is set. "percent" is already 0-100.
         used = spend.get("used") or {}
         limit = spend.get("limit") or {}
-        used_divisor = 10 ** used.get("exponent", 2)
-        limit_divisor = 10 ** limit.get("exponent", 2)
         amount = used.get("amount_minor")
         limit_amount = limit.get("amount_minor")
-        data["extra_usage_enabled"] = True
-        data["extra_usage_percent"] = spend.get("percent")
-        data["extra_usage_credits"] = amount / used_divisor if amount is not None else None
-        data["extra_usage_limit"] = (
-            limit_amount / limit_divisor if limit_amount is not None else None
+        used_value = amount / 10 ** used.get("exponent", 2) if amount is not None else None
+        limit_value = (
+            limit_amount / 10 ** limit.get("exponent", 2) if limit_amount is not None else None
         )
+        data["extra_usage_enabled"] = True
+        data["extra_usage_percent"] = _percent_or_derive(
+            spend.get("percent"), used_value, limit_value
+        )
+        data["extra_usage_credits"] = used_value
+        data["extra_usage_limit"] = limit_value
     elif extra is not None or spend is not None:
         data["extra_usage_enabled"] = False
 
@@ -360,6 +366,22 @@ def _parse_promo_credits(promos: list[dict[str, Any]] | None) -> dict[str, dict[
             "terms_line": entry.get("terms_line"),
         }
     return parsed
+
+
+def _percent_or_derive(
+    percent: float | None, used: float | None, limit: float | None
+) -> float | None:
+    """Return the API's percent, or work it out from used / limit when it is null.
+
+    The API sends a null utilization/percent while nothing has been spent in the
+    current cycle, which would leave the Extra Usage sensor "unknown" even though
+    the used and limit amounts are present.
+    """
+    if percent is not None:
+        return percent
+    if used is None or not limit:
+        return None
+    return round(used / limit * 100, 1)
 
 
 def _parse_limits(limits: list[dict[str, Any]] | None) -> dict[str, dict[str, Any]]:
