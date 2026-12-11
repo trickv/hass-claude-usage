@@ -61,6 +61,26 @@ async def async_setup_entry(
     entry.async_on_unload(coordinator.async_add_listener(_sync_limit_entities))
 
 
+def _device_info(entry: ClaudeUsageConfigEntry) -> DeviceInfo:
+    """Build the shared device for every sensor of a config entry."""
+    account_name = entry.data.get(CONF_ACCOUNT_NAME)
+    subscription_level = entry.data.get(CONF_SUBSCRIPTION_LEVEL)
+    device_name_parts = ["Claude Usage"]
+    if account_name:
+        device_name_parts.append(f"({account_name}")
+        if subscription_level:
+            device_name_parts.append(f"- {subscription_level})")
+        else:
+            device_name_parts[-1] += ")"
+    device_name = " ".join(device_name_parts)
+
+    return DeviceInfo(
+        identifiers={(DOMAIN, entry.entry_id)},
+        name=device_name,
+        entry_type=DeviceEntryType.SERVICE,
+    )
+
+
 class ClaudeUsageSensor(CoordinatorEntity[ClaudeUsageCoordinator], SensorEntity):
     """A sensor for a Claude usage metric."""
 
@@ -90,24 +110,7 @@ class ClaudeUsageSensor(CoordinatorEntity[ClaudeUsageCoordinator], SensorEntity)
         elif unit is not None:
             self._attr_state_class = SensorStateClass.MEASUREMENT
 
-        # Build device name with account name and subscription level
-        account_name = entry.data.get(CONF_ACCOUNT_NAME)
-        subscription_level = entry.data.get(CONF_SUBSCRIPTION_LEVEL)
-
-        device_name_parts = ["Claude Usage"]
-        if account_name:
-            device_name_parts.append(f"({account_name}")
-            if subscription_level:
-                device_name_parts.append(f"- {subscription_level})")
-            else:
-                device_name_parts[-1] += ")"
-        device_name = " ".join(device_name_parts)
-
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=device_name,
-            entry_type=DeviceEntryType.SERVICE,
-        )
+        self._attr_device_info = _device_info(entry)
 
     @property
     def available(self) -> bool:
@@ -164,22 +167,7 @@ class ClaudeUsageLimitSensor(CoordinatorEntity[ClaudeUsageCoordinator], SensorEn
         self._attr_unique_id = f"{entry.entry_id}_limit_{key}"
         self._attr_name = f"{label} Usage"
 
-        account_name = entry.data.get(CONF_ACCOUNT_NAME)
-        subscription_level = entry.data.get(CONF_SUBSCRIPTION_LEVEL)
-        device_name_parts = ["Claude Usage"]
-        if account_name:
-            device_name_parts.append(f"({account_name}")
-            if subscription_level:
-                device_name_parts.append(f"- {subscription_level})")
-            else:
-                device_name_parts[-1] += ")"
-        device_name = " ".join(device_name_parts)
-
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=device_name,
-            entry_type=DeviceEntryType.SERVICE,
-        )
+        self._attr_device_info = _device_info(entry)
 
     def _bucket(self) -> dict[str, Any] | None:
         limits = (self.coordinator.data or {}).get("limits") or {}
