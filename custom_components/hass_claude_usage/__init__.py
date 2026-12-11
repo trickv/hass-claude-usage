@@ -319,8 +319,47 @@ def _parse_usage(raw: dict[str, Any]) -> dict[str, Any]:
         data["extra_usage_enabled"] = False
 
     data["limits"] = _parse_limits(raw.get("limits"))
+    data["promo_credits"] = _parse_promo_credits(raw.get("promo_credits"))
 
     return data
+
+
+def _parse_promo_credits(promos: list[dict[str, Any]] | None) -> dict[str, dict[str, Any]]:
+    """Parse the top-level promo_credits[] array into a dict keyed by program_id.
+
+    Promotional credit programs (e.g. Claude Duet's weekly $500) are covered
+    usage that doesn't count toward the session/weekly limits. Each entry has
+    a dollar allowance, a utilization percent, and a reset time. Programs come
+    and go, so they're keyed by program_id like the limits[] buckets.
+    """
+    parsed: dict[str, dict[str, Any]] = {}
+    for entry in promos or []:
+        if not isinstance(entry, dict):
+            continue
+        program_id = entry.get("program_id")
+        if not program_id:
+            continue
+        key = slugify(str(program_id))
+        if key in parsed:
+            continue
+        # ISO-8601 strings in one format sort chronologically; the latest
+        # period end is when the promo itself expires.
+        ends = [
+            p["ends_at"]
+            for p in entry.get("periods") or []
+            if isinstance(p, dict) and p.get("ends_at")
+        ]
+        parsed[key] = {
+            "label": entry.get("label") or str(program_id),
+            "used_dollars": entry.get("used_dollars"),
+            "limit_dollars": entry.get("limit_dollars"),
+            "utilization": entry.get("utilization"),
+            "resets_at": entry.get("resets_at"),
+            "program_id": program_id,
+            "ends_at": max(ends, default=None),
+            "terms_line": entry.get("terms_line"),
+        }
+    return parsed
 
 
 def _parse_limits(limits: list[dict[str, Any]] | None) -> dict[str, dict[str, Any]]:

@@ -100,6 +100,30 @@ Refactored from a standalone daemon concept originally explored in the `cc-playg
 }
 ```
 
+### Promotional Credits (`promo_credits[]`)
+
+Promotional credit programs ("Usage we're covering for you" in the app — e.g.
+Claude Duet's $500/week launch promo) arrive as a top-level array. Shape found
+in Claude Code's zod schema (v2.1.332):
+
+```json
+"promo_credits": [{
+  "program_id": "...",
+  "label": "Claude Duet",
+  "utilization": 3.57,              // percent 0-100
+  "resets_at": "2026-12-17T...",    // nullable
+  "used_dollars": 17.85,            // nullish, already in dollars
+  "limit_dollars": 500,             // nullish
+  "periods": [{"starts_at": "...", "ends_at": "..."}],  // nullish
+  "terms_line": "..."               // nullish
+}]
+```
+
+There's also `ended_promo_credits[]`; both may carry a `notice` object Claude
+Code uses for banners. We ignore those. Claude Code hides the
+`model_promo_fable` program from its usage panel (it shows it elsewhere); we
+don't filter anything.
+
 **Notes:**
 - All fields are optional depending on subscription tier
 - Free tier returns empty object `{}`

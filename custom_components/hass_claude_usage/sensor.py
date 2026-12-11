@@ -60,6 +60,25 @@ async def async_setup_entry(
     _sync_limit_entities()
     entry.async_on_unload(coordinator.async_add_listener(_sync_limit_entities))
 
+    # Promotional credit programs (e.g. Claude Duet) work the same way:
+    # one sensor per program_id, added as programs appear, left unavailable
+    # once a program drops out of the payload.
+    known_promo_keys: set[str] = set()
+
+    def _sync_promo_entities() -> None:
+        promos = (coordinator.data or {}).get("promo_credits") or {}
+        new_entities = [
+            ClaudeUsagePromoSensor(coordinator, entry, key, meta["label"])
+            for key, meta in promos.items()
+            if key not in known_promo_keys
+        ]
+        if new_entities:
+            known_promo_keys.update(e.promo_key for e in new_entities)
+            async_add_entities(new_entities)
+
+    _sync_promo_entities()
+    entry.async_on_unload(coordinator.async_add_listener(_sync_promo_entities))
+
 
 def _device_info(entry: ClaudeUsageConfigEntry) -> DeviceInfo:
     """Build the shared device for every sensor of a config entry."""
@@ -198,4 +217,62 @@ class ClaudeUsageLimitSensor(CoordinatorEntity[ClaudeUsageCoordinator], SensorEn
             "group": bucket.get("group"),
             "model": bucket.get("model"),
             "surface": bucket.get("surface"),
+        }
+
+
+class ClaudeUsagePromoSensor(CoordinatorEntity[ClaudeUsageCoordinator], SensorEntity):
+    """A dynamically-created sensor for one promotional credit program.
+
+    State is dollars used this period; the allowance, percent, and reset
+    time ride along as attributes.
+    """
+
+    _attr_has_entity_name = True
+    _attr_device_class = SensorDeviceClass.MONETARY
+    _attr_state_class = SensorStateClass.TOTAL
+    _attr_native_unit_of_measurement = "USD"
+    _attr_icon = "mdi:gift-outline"
+
+    def __init__(
+        self,
+        coordinator: ClaudeUsageCoordinator,
+        entry: ClaudeUsageConfigEntry,
+        key: str,
+        label: str,
+    ) -> None:
+        """Initialize the promo sensor."""
+        super().__init__(coordinator)
+        self.promo_key = key
+        self._attr_unique_id = f"{entry.entry_id}_promo_{key}"
+        self._attr_name = f"{label} Promo Credits"
+        self._attr_device_info = _device_info(entry)
+
+    def _promo(self) -> dict[str, Any] | None:
+        promos = (self.coordinator.data or {}).get("promo_credits") or {}
+        return promos.get(self.promo_key)
+
+    @property
+    def available(self) -> bool:
+        """Available while the program is present in the current payload."""
+        return super().available and self._promo() is not None
+
+    @property
+    def native_value(self) -> Any:
+        """Return dollars used this period."""
+        promo = self._promo()
+        return None if promo is None else promo.get("used_dollars")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Expose the allowance, percent, and timing alongside the spend."""
+        promo = self._promo()
+        if promo is None:
+            return None
+        return {
+            "limit_dollars": promo.get("limit_dollars"),
+            "utilization": promo.get("utilization"),
+            "resets_at": promo.get("resets_at"),
+            "ends_at": promo.get("ends_at"),
+            "program_id": promo.get("program_id"),
+            "terms_line": promo.get("terms_line"),
         }
