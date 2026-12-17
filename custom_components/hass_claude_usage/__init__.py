@@ -38,6 +38,20 @@ PLATFORMS = [Platform.SENSOR]
 type ClaudeUsageConfigEntry = ConfigEntry[ClaudeUsageCoordinator]
 
 
+def profile_unique_id(profile: dict[str, Any]) -> str | None:
+    """Key an entry by account and organization.
+
+    One login can belong to several organizations (a personal Max plan and a
+    Team seat on the same email), each with its own usage limits.
+    """
+    account = profile.get("account") or {}
+    account_id = account.get("uuid") or account.get("id") or account.get("email")
+    org_id = (profile.get("organization") or {}).get("uuid")
+    if account_id and org_id:
+        return f"{account_id}:{org_id}"
+    return account_id
+
+
 async def async_migrate_entry(hass: HomeAssistant, entry: ClaudeUsageConfigEntry) -> bool:
     """Migrate an old config entry to the current version.
 
@@ -48,18 +62,20 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ClaudeUsageConfigEntry
 
     Migration approach contributed by @thematrixdev in #9.
     """
-    if entry.version > 1:
+    if entry.version > 2:
         return True
 
-    _LOGGER.debug("Migrating Claude Usage config entry %s from v1 to v2", entry.entry_id)
+    _LOGGER.debug(
+        "Migrating Claude Usage config entry %s from v%s to v3", entry.entry_id, entry.version
+    )
     account_id = await _resolve_account_id(hass, entry)
     hass.config_entries.async_update_entry(
         entry,
         data={**entry.data, CONF_ACCOUNT_ID: account_id},
         unique_id=account_id,
-        version=2,
+        version=3,
     )
-    _LOGGER.info("Migrated Claude Usage config entry to v2 (account_id=%s)", account_id)
+    _LOGGER.info("Migrated Claude Usage config entry to v3 (account_id=%s)", account_id)
     return True
 
 
@@ -86,8 +102,7 @@ async def _resolve_account_id(hass: HomeAssistant, entry: ClaudeUsageConfigEntry
                 timeout=aiohttp.ClientTimeout(total=15),
             )
             if resp.ok:
-                account = (await resp.json()).get("account") or {}
-                account_id = account.get("uuid") or account.get("id") or account.get("email")
+                account_id = profile_unique_id(await resp.json())
                 if account_id:
                     return account_id
                 break
