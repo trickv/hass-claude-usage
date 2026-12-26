@@ -92,6 +92,11 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ClaudeUsageConfigEntry
         "Migrating Claude Usage config entry %s from v%s to v3", entry.entry_id, entry.version
     )
     account_id = await _resolve_account_id(hass, entry)
+    if entry.version == 2 and account_id == entry.entry_id:
+        # A v2 entry already has its real account id; don't swap it for the
+        # placeholder just because the profile API was unreachable. It stays
+        # v2 and migrates on a later start.
+        return True
     hass.config_entries.async_update_entry(
         entry,
         data={**entry.data, CONF_ACCOUNT_ID: account_id},
