@@ -16,7 +16,13 @@ class _Generic:
 
 
 def _load_integration():
-    # __init__.py imports Home Assistant and aiohttp, which CI does not install.
+    try:
+        from custom_components import hass_claude_usage
+
+        return hass_claude_usage
+    except ImportError:
+        pass
+    # Without Home Assistant installed, stub its imports so the parser still loads.
     stubs = {
         name: MagicMock()
         for name in (
