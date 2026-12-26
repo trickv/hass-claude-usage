@@ -1,0 +1,40 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Bei Claude anmelden",
+        "description": "[Öffne diesen Link]({url}), um dich bei Anthropic anzumelden.\n\nFüge nach der Freigabe unten den Autorisierungscode ein.\n\nHinweis: Der Code kann ein „#“ enthalten – füge die gesamte Zeichenfolge ein.",
+        "data": {
+          "auth_code": "Autorisierungscode"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Erneut bei Claude anmelden",
+        "description": "Melde diesen Eintrag erneut an (dein Token ist abgelaufen oder wurde widerrufen, oder du möchtest zu einem anderen Claude-Konto wechseln). [Öffne diesen Link]({url}), um dich bei Anthropic anzumelden – achte darauf, dass du mit dem Konto angemeldet bist, das dieser Eintrag erfassen soll. Füge nach der Freigabe unten den neuen Autorisierungscode ein.",
+        "data": {
+          "auth_code": "Autorisierungscode"
+        }
+      }
+    },
+    "error": {
+      "missing_code": "Bitte gib den Autorisierungscode ein",
+      "exchange_failed": "Der Code konnte nicht gegen Tokens getauscht werden. Bitte versuche es erneut."
+    },
+    "abort": {
+      "already_configured": "Dieses Claude-Konto ist bereits konfiguriert",
+      "reauth_successful": "Die erneute Anmeldung war erfolgreich",
+      "reconfigure_successful": "Die erneute Anmeldung war erfolgreich"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Optionen für Claude Usage",
+        "description": "Lege das Abfrageintervall fest. Hinweis: Die Nutzungs-API begrenzt die Anzahl der Abfragen, stelle den Wert also nicht zu niedrig ein.",
+        "data": {
+          "update_interval": "Aktualisierungsintervall (Sekunden)"
+        }
+      }
+    }
+  }
+}
