@@ -22,6 +22,7 @@ from homeassistant.config_entries import (
 from homeassistant.core import callback
 from homeassistant.helpers import aiohttp_client
 
+from . import profile_unique_id
 from .const import (
     API_BETA_HEADER,
     CONF_ACCESS_TOKEN,
@@ -48,7 +49,7 @@ _LOGGER = logging.getLogger(__name__)
 class ClaudeUsageConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Claude Usage."""
 
-    VERSION = 2
+    VERSION = 3
 
     def __init__(self) -> None:
         """Initialize the config flow."""
@@ -196,16 +197,17 @@ class ClaudeUsageConfigFlow(ConfigFlow, domain=DOMAIN):
             account = profile.get("account", {})
 
             account_email = account.get("email")
-
-            # Stable unique identifier — prefer an account uuid/id, fall back to email
-            account_id = account.get("uuid") or account.get("id") or account_email
+            account_id = profile_unique_id(profile)
 
             # Get account name (prefer display name, fall back to email)
             account_name = account.get("display_name") or account.get("full_name") or account_email
 
             # Get subscription level
             subscription_level = None
-            if account.get("has_claude_max"):
+            org_type = (profile.get("organization") or {}).get("organization_type") or ""
+            if "team" in org_type:
+                subscription_level = "Team"
+            elif account.get("has_claude_max"):
                 subscription_level = "Max"
             elif account.get("has_claude_pro"):
                 subscription_level = "Pro"
